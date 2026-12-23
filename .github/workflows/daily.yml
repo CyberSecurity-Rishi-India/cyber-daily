@@ -26,7 +26,12 @@ jobs:
       - name: Generate draft on runner
         run: |
           curl -fsSL --retry 2 https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf -o /tmp/model.gguf
-          python -m pip install -q https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.2/llama_cpp_python-0.3.2-cp311-cp311-linux_x86_64.whl
+          curl -fsSL --retry 2 https://github.com/ggml-org/llama.cpp/releases/download/b5046/llama-b5046-bin-ubuntu-x64.zip -o /tmp/runner.zip
+          unzip -q /tmp/runner.zip -d /tmp/llama
+          export BIN="$(dirname "$(find /tmp/llama -name llama-server | head -1)")"
+          LD_LIBRARY_PATH="$BIN" "$BIN/llama-server" -m /tmp/model.gguf -c 3072 -t 2 --port 8082 >/tmp/server.log 2>&1 &
+          for i in {1..30}; do curl -fs http://127.0.0.1:8082/health && break; sleep 1; done
+          curl -fs http://127.0.0.1:8082/health || { tail /tmp/server.log; exit 1; }
           python draft.py
       - run: python3 bot.py
         env:
