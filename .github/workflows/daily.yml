@@ -5,7 +5,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  models: read
 concurrency:
   group: linkedin-daily
   cancel-in-progress: false
@@ -21,9 +20,15 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           python3 -m unittest
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Generate draft on runner
+        run: |
+          curl -fsSL --retry 2 https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf -o /tmp/model.gguf
+          python -m pip install -q https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.19/llama_cpp_python-0.3.19-cp311-cp311-linux_x86_64.whl
+          python draft.py
       - run: python3 bot.py
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MODEL: ${{ vars.MODEL }}
           LIVE: ${{ vars.LIVE }}
           LINKEDIN_TOKEN: ${{ github.event_name == 'schedule' && secrets.LINKEDIN_TOKEN || '' }}

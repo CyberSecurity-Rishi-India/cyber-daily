@@ -22,21 +22,16 @@ def api(url, token, payload=None):
     headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
     if url.endswith("/ugcPosts"):
         headers["X-Restli-Protocol-Version"] = "2.0.0"
-    if "models.github.ai" in url:
-        headers.update({"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
     data = json.dumps(payload).encode() if payload is not None else None
     with urlopen(Request(url, data, headers), timeout=45) as response:
         if url.endswith("/ugcPosts"):
             if response.status != 201:
                 raise RuntimeError("Check LinkedIn before retrying")
             return response.headers.get("x-restli-id", "accepted")
-        raw = response.read()
-        if "models.github.ai" in url:
-            print(response.status, response.headers.get("Content-Type"), len(raw), raw[:60] if len(raw) < 60 else "")
-        return json.loads(raw)
+        return json.load(response)
 
 
-def generate(day, history):
+def generate(day, history, infer):
     topic = TOPICS[day.weekday()]
     angle = ANGLES[(day.toordinal() // 7) % len(ANGLES)]
     recent = [item["text"].splitlines()[0] for item in list(history.values())[-21:]]
@@ -46,10 +41,7 @@ example, a practical defensive automation step, and a safeguard or tradeoff.
 Use short paragraphs, 90 to 155 words and end with one specific question.
 No hashtags, links, markdown, personal claims, statistics, news, vendor claims,
 offensive instructions or secrets. Avoid these previous openings: {recent}"""
-    result = api("https://models.github.ai/inference/chat/completions",
-                 os.environ["GITHUB_TOKEN"],
-                 {"stream": False, "model": os.getenv("MODEL") or "openai/gpt-4.1-mini",
-                  "messages": [{"role": "user", "content": prompt}], "max_tokens": 450})
+    result = infer(None, None, {"messages": [{"role": "user", "content": prompt}]})
     choice = result["choices"][0]
     body = choice["message"]["content"].strip()
     if (choice["finish_reason"] != "stop" or not 60 <= len(body.split()) <= 200
@@ -74,13 +66,12 @@ def publish(token, member, text):
         "visibility": {"com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC"}})
 
 
-def run(day, live):
+def run(day, live, text):
     history = json.loads(LOG.read_text())
     key = day.isoformat()
     if key in history:
         print("Already reserved or posted today")
         return
-    text = generate(day, history)
     normalize = lambda s: re.sub(r"\W", "", s.split("#")[0].casefold())
     if any(normalize(text) == normalize(row["text"]) for row in history.values()):
         raise ValueError("Duplicate draft")
@@ -100,4 +91,5 @@ def run(day, live):
 
 if __name__ == "__main__":
     run(dt.datetime.now(ZoneInfo("Asia/Kolkata")).date(),
-        os.getenv("LIVE") == "true" and os.getenv("GITHUB_EVENT_NAME") == "schedule")
+        os.getenv("LIVE") == "true" and os.getenv("GITHUB_EVENT_NAME") == "schedule",
+        Path("/tmp/draft.txt").read_text())
