@@ -35,17 +35,26 @@ def generate(day, history, infer):
     topic = TOPICS[day.weekday()]
     angle = ANGLES[(day.toordinal() // 7) % len(ANGLES)]
     recent = [item["text"].splitlines()[0] for item in list(history.values())[-21:]]
-    prompt = f"""Write a standalone plain text LinkedIn post for SOC practitioners
-and managers on {topic}, exploring {angle}. Use a fresh concrete hypothetical
-example, a practical defensive automation step, and a safeguard or tradeoff.
-Use short paragraphs, 90 to 155 words and end with one specific question.
-No hashtags, links, markdown, personal claims, statistics, news, vendor claims,
-offensive instructions or secrets. Avoid these previous openings: {recent}"""
+    example = [
+        "Group repeated failed logins by identity and source. Preserve raw events so analysts can investigate distinct attempts.",
+        "Enrich a reported email with sender history. Require analyst approval before removing similar messages from other mailboxes.",
+        "For an unusual outbound transfer, collect the device timeline and recent sign-ins for the analyst. Confirm asset ownership before isolating the device.",
+        "Use time-limited administrator role activation. Check that access expires and review extensions separately.",
+        "Link privileged session records to approved change tickets. Restrict access to recordings because they may contain sensitive data.",
+        "Flag stale alert enrichment data. Route the case to a human when the reputation service is offline.",
+        "Test the incident contact list in a tabletop exercise. Verify the fallback contact when the primary responder is unavailable."
+    ][day.weekday()]
+    prompt = f"""Write a plain text LinkedIn post for security teams on {topic}.
+Use only this factual guidance: {example}
+Illustrate with a fictional case involving {angle}. Start directly with the incident.
+Write three short paragraphs, about 100 words. End with a specific question.
+No headings, hashtags, markdown, introductory phrases, invented features, guarantees,
+statistics or product names. Avoid these previous openings: {recent}"""
     result = infer(prompt)
     choice = result["choices"][0]
-    body = choice["message"]["content"].strip()
+    body = choice["message"]["content"].replace("**", "").strip()
     if (choice["finish_reason"] != "stop" or not 60 <= len(body.split()) <= 200
-            or not body.endswith("?") or re.search(r"https?:|www\.|[@#]|::", body, re.I)):
+            or not body.endswith("?") or re.search(r"https?:|www\.|[@#*]|defensive automation feature|::", body, re.I)):
         raise ValueError("Draft failed format checks")
     return body + "\n\n#CyberSecurity #SecurityAutomation #" + (
         topic.split()[0] if day.weekday() < 6 else "IncidentResponse")
