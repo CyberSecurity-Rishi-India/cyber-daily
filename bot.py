@@ -22,13 +22,18 @@ def api(url, token, payload=None):
     headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
     if url.endswith("/ugcPosts"):
         headers["X-Restli-Protocol-Version"] = "2.0.0"
+    if "models.github.ai" in url:
+        headers.update({"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
     data = json.dumps(payload).encode() if payload is not None else None
     with urlopen(Request(url, data, headers), timeout=45) as response:
         if url.endswith("/ugcPosts"):
             if response.status != 201:
                 raise RuntimeError("Check LinkedIn before retrying")
             return response.headers.get("x-restli-id", "accepted")
-        return json.load(response)
+        raw = response.read()
+        if "models.github.ai" in url:
+            print(response.status, response.headers.get("Content-Type"), len(raw), raw[:60] if len(raw) < 60 else "")
+        return json.loads(raw)
 
 
 def generate(day, history):
@@ -43,7 +48,7 @@ No hashtags, links, markdown, personal claims, statistics, news, vendor claims,
 offensive instructions or secrets. Avoid these previous openings: {recent}"""
     result = api("https://models.github.ai/inference/chat/completions",
                  os.environ["GITHUB_TOKEN"],
-                 {"model": os.getenv("MODEL") or "openai/gpt-4.1-mini",
+                 {"stream": False, "model": os.getenv("MODEL") or "openai/gpt-4.1-mini",
                   "messages": [{"role": "user", "content": prompt}], "max_tokens": 450})
     choice = result["choices"][0]
     body = choice["message"]["content"].strip()
