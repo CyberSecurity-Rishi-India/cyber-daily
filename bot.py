@@ -41,7 +41,7 @@ example, a practical defensive automation step, and a safeguard or tradeoff.
 Use short paragraphs, 90 to 155 words and end with one specific question.
 No hashtags, links, markdown, personal claims, statistics, news, vendor claims,
 offensive instructions or secrets. Avoid these previous openings: {recent}"""
-    result = infer(None, None, {"messages": [{"role": "user", "content": prompt}]})
+    result = infer(prompt)
     choice = result["choices"][0]
     body = choice["message"]["content"].strip()
     if (choice["finish_reason"] != "stop" or not 60 <= len(body.split()) <= 200
