@@ -26,7 +26,7 @@ jobs:
       - name: Generate draft on runner
         run: |
           curl -fsSL --retry 2 https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf -o /tmp/model.gguf
-          python -m pip install -q https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.7/llama_cpp_python-0.3.7-cp311-cp311-linux_x86_64.whl
+          python -m pip install -q https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.2/llama_cpp_python-0.3.2-cp311-cp311-linux_x86_64.whl
           python draft.py
       - run: python3 bot.py
         env:
