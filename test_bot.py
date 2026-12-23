@@ -9,7 +9,7 @@ text = "Example " * 85 + "What would you check?"
 class Tests(unittest.TestCase):
     @patch("bot.api")
     def test_week(self, api):
-        api.return_value = {"choices":[{"finish_reason":"stop","message":{"content":text}}]}
+        api.return_value = {"choices":[{"finish_reason":"stop","message":{"content":"How do you handle an exception?"}}]}
         with patch.dict(bot.os.environ, GITHUB_TOKEN="test"):
             self.assertEqual(len({bot.generate(day + datetime.timedelta(days=i), {}, api)
                                   for i in range(7)}), 7)

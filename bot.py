@@ -44,18 +44,24 @@ def generate(day, history, infer):
         "Flag stale alert enrichment data. Route the case to a human when the reputation service is offline.",
         "Test the incident contact list in a tabletop exercise. Verify the fallback contact when the primary responder is unavailable."
     ][day.weekday()]
-    prompt = f"""Write a plain text LinkedIn post for security teams on {topic}.
-Use only this factual guidance: {example}
-Illustrate with a fictional case involving {angle}. Start directly with the incident.
-Write three short paragraphs, about 100 words. End with a specific question.
-No headings, hashtags, markdown, introductory phrases, invented features, guarantees,
-statistics or product names. Avoid these previous openings: {recent}"""
-    result = infer(prompt)
-    choice = result["choices"][0]
-    body = choice["message"]["content"].replace("**", "").strip()
-    if (choice["finish_reason"] != "stop" or not 60 <= len(body.split()) <= 200
-            or not body.endswith("?") or re.search(r"https?:|www\.|[@#*]|defensive automation feature|::", body, re.I)):
-        raise ValueError("Draft failed format checks")
+    focus = [
+        "Who takes the next step if the first analyst goes off shift?",
+        "Which repeated signals can be grouped without losing the original evidence?",
+        "What happens if a required data source stops reporting?",
+        "Who can authorize an exception, and when does it expire?",
+        "How would you undo the last automated action if the context changed?",
+        "How often does an analyst have to correct the automated decision?",
+        "Which steps can safely run while an approval is pending?",
+        "Can the team still follow the process if its main tool goes offline?"
+    ][(day.toordinal() // 7) % len(ANGLES)]
+    prompt = f"""Write just one short, open-ended question for SOC analysts about {angle}
+in {topic}. Context: {example} No answer, heading, quotes or hashtags.
+Start with How or What. Under 24 words. Avoid prior questions: {recent}"""
+    choice = infer(prompt)["choices"][0]
+    question = choice["message"]["content"].strip().strip('"')
+    if not re.fullmatch(r"(How|What) [a-zA-Z0-9 ,’-]+[?]", question) or len(question.split()) > 30:
+        raise ValueError("Invalid question")
+    body = f"{question}\n\n{example}\n\nOne test for your next team review — {focus}"
     return body + "\n\n#CyberSecurity #SecurityAutomation #" + (
         topic.split()[0] if day.weekday() < 6 else "IncidentResponse")
 
